@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              String           @id @default(cuid())
+  name            String?
+  email           String?          @unique
+  emailVerified   DateTime?
+  image           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  accounts        Account[]
+  sessions        Session[]
+  workspace       Workspace?       @relation("WorkspaceOwner")
+  comments        Comment[]
+  viewPreferences ViewPreference[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Workspace {
+  id              String           @id @default(cuid())
+  name            String
+  ownerId         String           @unique
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  owner           User             @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  projects        Project[]
+  sections        Section[]
+  tasks           Task[]
+  labels          Label[]
+  comments        Comment[]
+  reminders       Reminder[]
+  viewPreferences ViewPreference[]
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  slug        String
+  color       String    @default("charcoal")
+  isArchived  Boolean   @default(false)
+  isFavorite  Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sections    Section[]
+  tasks       Task[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, sortOrder])
+}
+
+model Section {
+  id          String    @id @default(cuid())
+  workspaceId String
+  projectId   String
+  name        String
+  sortOrder   Int       @default(0)
+  collapsed   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+
+  @@index([projectId, sortOrder])
+  @@index([workspaceId, sortOrder])
+}
+
+model Task {
+  id            String           @id @default(cuid())
+  workspaceId   String
+  projectId     String?
+  sectionId     String?
+  parentTaskId  String?
+  title         String
+  description   String           @default("")
+  priority      Int              @default(4)
+  status        TaskStatus       @default(ACTIVE)
+  sortOrder     Int              @default(0)
+  dueDate       DateTime?
+  deadlineDate  DateTime?
+  completedAt   DateTime?
+  locationText  String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  workspace     Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project       Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  section       Section?         @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  parentTask    Task?            @relation("TaskHierarchy", fields: [parentTaskId], references: [id], onDelete: Cascade)
+  subtasks      Task[]           @relation("TaskHierarchy")
+  recurrence    TaskRecurrence?
+  taskLabels    TaskLabel[]
+  comments      Comment[]
+  reminders     Reminder[]
+
+  @@index([workspaceId, projectId, sortOrder])
+  @@index([workspaceId, dueDate])
+  @@index([workspaceId, status])
+  @@index([parentTaskId, sortOrder])
+  @@index([sectionId, sortOrder])
+}
+
+model TaskRecurrence {
+  id             String   @id @default(cuid())
+  taskId         String   @unique
+  cadence        String
+  intervalValue  Int      @default(1)
+  nextDueDate    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  task           Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model Label {
+  id          String      @id @default(cuid())
+  workspaceId String
+  name        String
+  slug        String
+  color       String      @default("berry")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  taskLabels  TaskLabel[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, name])
+}
+
+model TaskLabel {
+  taskId    String
+  labelId   String
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label     Label    @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, labelId])
+  @@index([labelId])
+}
+
+model Comment {
+  id          String    @id @default(cuid())
+  workspaceId String
+  taskId      String
+  authorId    String
+  body        String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+}
+
+model Reminder {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  taskId        String
+  remindAt      DateTime
+  channel       ReminderChannel @default(IN_APP)
+  acknowledgedAt DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task          Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, remindAt])
+}
+
+model ViewPreference {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  userId           String
+  viewKey          String
+  sidebarCollapsed Boolean   @default(false)
+  compactMode      Boolean   @default(true)
+  sortMode         String    @default("default")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId, viewKey])
+}
+
+enum TaskStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum ReminderChannel {
+  IN_APP
+  EMAIL
+}
