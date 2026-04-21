@@ -45,9 +45,34 @@ This repository now contains the application foundation required by the fidelity
 6. Seed demo data with `npm run db:seed`.
 7. Start the app with `npm run dev`.
 
+## One-Liner Local Launch
+
+Run this from the repo root:
+
+```powershell
+npm run local:open
+```
+
+That one command now does the whole local launch plan for you:
+
+- starts Docker Desktop if it is not already ready
+- starts the local Postgres container
+- waits for Postgres readiness
+- installs dependencies if `node_modules` is missing
+- regenerates Prisma client
+- applies migrations
+- reseeds the demo workspace
+- kills stale local dev listeners on `3000` and `3001`
+- starts Next.js with `DEV_AUTH_BYPASS=1`
+- waits for `/app/inbox` to return successfully
+- opens Chrome to `http://127.0.0.1:3000/app/inbox`
+
+Implementation file: [scripts/Open-LocalApp.ps1](./scripts/Open-LocalApp.ps1)
+
 ## Script Contract
 
 - `npm run dev`
+- `npm run local:open`
 - `npm run build`
 - `npm run start`
 - `npm run lint`

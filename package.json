@@ -5,6 +5,7 @@
   "description": "High-fidelity Todoist-inspired task application built with Next.js, Prisma, PostgreSQL, and Auth.js.",
   "scripts": {
     "dev": "next dev --webpack",
+    "local:open": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\Open-LocalApp.ps1",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
