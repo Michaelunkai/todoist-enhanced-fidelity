@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --webpack",
     "local:open": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\Open-LocalApp.ps1",
-    "build": "next build --webpack",
+    "build": "prisma generate && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

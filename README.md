@@ -69,6 +69,12 @@ That one command now does the whole local launch plan for you:
 
 Implementation file: [scripts/Open-LocalApp.ps1](./scripts/Open-LocalApp.ps1)
 
+## Production URL
+
+Live deployment:
+
+- https://todoist-enhanced-fidelity.netlify.app
+
 ## Script Contract
 
 - `npm run dev`
@@ -114,6 +120,5 @@ For local implementation and test verification without a configured OAuth app, `
 The repository foundation now targets the full fidelity plan, but true production completion still depends on:
 
 - configured GitHub OAuth credentials
-- a live Postgres database
-- a real Vercel + Neon deployment
+- authenticated production sign-in verification against the live Netlify deployment
 - a final parity walkthrough against the live Todoist product after the full interaction layer is finished

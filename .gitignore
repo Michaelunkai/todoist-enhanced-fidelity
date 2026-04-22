@@ -40,4 +40,8 @@ yarn-error.log*
 .DS_Store
 *.pem
 .vercel
+.netlify
+.env.production.pull
 *.tsbuildinfo
+
+.env*.local
