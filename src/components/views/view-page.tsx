@@ -8,28 +8,22 @@ interface ViewPageProps {
 
 export function ViewPage({ payload, projectId = null }: ViewPageProps) {
   return (
-    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-6 px-6 py-8 md:px-10">
-      <header className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5 px-6 py-7 md:px-10">
+      <header className="flex flex-col gap-2">
         <div>
-          <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-[var(--color-ink)]">
+          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--color-ink)]">
             {payload.title}
           </h1>
-          <p className="pt-1 text-[13px] text-[var(--color-muted)]">{payload.subtitle}</p>
-        </div>
-
-        {payload.metrics?.length ? (
-          <div className="flex flex-wrap gap-2">
-            {payload.metrics.map((metric) => (
-              <div
-                key={metric.label}
-                className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-[11px] text-[var(--color-muted)]"
-              >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[12px] text-[var(--color-muted)]">
+            <p>{payload.subtitle}</p>
+            {payload.metrics?.map((metric) => (
+              <span key={metric.label} className="text-[var(--color-subtle)]">
                 <span className="font-semibold text-[var(--color-ink)]">{metric.value}</span>{" "}
                 {metric.label}
-              </div>
+              </span>
             ))}
           </div>
-        ) : null}
+        </div>
       </header>
 
       <TaskList tasks={payload.tasks} projectId={projectId} />

@@ -11,7 +11,7 @@
   --color-subtle: #8d837b;
   --color-accent: #d33322;
   --color-accent-soft: #fbebe8;
-  --shadow-panel: 0 18px 60px rgba(22, 16, 12, 0.12);
+  --shadow-panel: 0 12px 30px rgba(22, 16, 12, 0.08);
 }
 
 @theme inline {

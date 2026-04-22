@@ -31,3 +31,25 @@ test("opens the seeded task detail route and shows metadata controls", async ({ 
   await expect(page.getByText("Subtasks")).toBeVisible();
   await expect(page.getByText("Comments")).toBeVisible();
 });
+
+test("keyboard navigation moves task focus and opens the focused task", async ({ page }) => {
+  await page.goto("/app/upcoming");
+  await page.getByRole("heading", { name: "Upcoming" }).click();
+
+  const activeRow = page.locator("[data-task-row='true'][data-task-active='true']");
+
+  await page.keyboard.press("j");
+  await expect(activeRow).toContainText("Draft the parity matrix");
+
+  await page.keyboard.press("j");
+  await expect(activeRow).toContainText("Daily walk");
+
+  await page.keyboard.press("j");
+  await expect(activeRow).toContainText("Ship the sync route");
+
+  await page.keyboard.press("k");
+  await expect(activeRow).toContainText("Daily walk");
+
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/app\/task\/seed-recurring-task$/);
+});

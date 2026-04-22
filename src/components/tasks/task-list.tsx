@@ -10,16 +10,16 @@ interface TaskListProps {
 
 export function TaskList({ tasks, projectId = null, sectionId = null }: TaskListProps) {
   return (
-    <div className="rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4">
+    <div className="border-t border-[var(--color-border)]">
       {tasks.length === 0 ? (
-        <div className="border-b border-[var(--color-border)] py-8 text-center text-[13px] text-[var(--color-muted)]">
+        <div className="border-b border-[var(--color-border)] py-7 text-center text-[13px] text-[var(--color-muted)]">
           Nothing here yet.
         </div>
       ) : (
         tasks.map((task) => <TaskRow key={task.id} task={task} />)
       )}
 
-      <div className="pt-4">
+      <div>
         <QuickAddForm projectId={projectId} sectionId={sectionId} />
       </div>
     </div>

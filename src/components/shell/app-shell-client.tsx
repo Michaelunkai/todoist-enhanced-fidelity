@@ -2,8 +2,8 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarRange,
   Command,
@@ -32,7 +32,9 @@ interface AppShellClientProps {
 }
 
 export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
+  const router = useRouter();
   const pathname = usePathname();
+  const mainRef = useRef<HTMLElement | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -40,48 +42,164 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      const isEditable =
+    function isEditableTarget(target: HTMLElement | null) {
+      return Boolean(
         target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.getAttribute("contenteditable") === "true");
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.getAttribute("contenteditable") === "true"),
+      );
+    }
 
-      if (isEditable && event.key !== "Escape") {
+    function setActiveTaskLink(nextLink: HTMLElement | null) {
+      const taskLinks = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-task-link='true']"),
+      );
+      const taskRows = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-task-row='true']"),
+      );
+
+      taskLinks.forEach((link) => {
+        delete link.dataset.taskActive;
+      });
+      taskRows.forEach((row) => {
+        delete row.dataset.taskActive;
+      });
+
+      if (!nextLink) {
         return;
       }
 
-      if (event.key.toLowerCase() === "q") {
-        event.preventDefault();
-        setQuickAddOpen(true);
+      nextLink.dataset.taskActive = "true";
+      nextLink.closest<HTMLElement>("[data-task-row='true']")?.setAttribute("data-task-active", "true");
+      nextLink.focus();
+    }
+
+    function focusTaskLink(step: 1 | -1) {
+      const taskLinks = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-task-link='true']"),
+      );
+
+      if (taskLinks.length === 0) {
+        return;
       }
 
-      if (event.key === "?") {
-        event.preventDefault();
-        setShortcutsOpen(true);
-      }
+      const activeIndex = taskLinks.findIndex(
+        (link) => link.dataset.taskActive === "true" || link === document.activeElement,
+      );
+      const nextIndex =
+        activeIndex === -1
+          ? step === 1
+            ? 0
+            : taskLinks.length - 1
+          : Math.max(0, Math.min(taskLinks.length - 1, activeIndex + step));
 
-      if (event.key.toLowerCase() === "m") {
-        event.preventDefault();
-        setSidebarOpen((current) => !current);
-      }
+      setActiveTaskLink(taskLinks[nextIndex] ?? null);
+    }
 
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setQuickFindOpen(true);
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const isEditable = isEditableTarget(target);
+
+      if (isEditable && event.key !== "Escape") {
+        return;
       }
 
       if (event.key === "Escape") {
         setQuickAddOpen(false);
         setShortcutsOpen(false);
         setQuickFindOpen(false);
+        return;
+      }
+
+      if (quickAddOpen || shortcutsOpen || quickFindOpen) {
+        return;
+      }
+
+      if (event.key.toLowerCase() === "q") {
+        event.preventDefault();
+        setQuickAddOpen(true);
+        return;
+      }
+
+      if (event.key === "?") {
+        event.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+
+      if (event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        setSidebarOpen((current) => !current);
+        return;
+      }
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setQuickFindOpen(true);
+        return;
+      }
+
+      if (event.key.toLowerCase() === "j" || event.key === "ArrowDown") {
+        event.preventDefault();
+        focusTaskLink(1);
+        return;
+      }
+
+      if (event.key.toLowerCase() === "k" || event.key === "ArrowUp") {
+        event.preventDefault();
+        focusTaskLink(-1);
+        return;
+      }
+
+      if (event.key === "Enter" && target?.dataset.taskLink === "true") {
+        event.preventDefault();
+        const href = target.getAttribute("href");
+
+        if (href) {
+          router.push(href as Route);
+        }
+        return;
+      }
+
+      if (event.key === "Enter") {
+        const activeLink = document.querySelector<HTMLElement>(
+          "[data-task-link='true'][data-task-active='true']",
+        );
+        const href = activeLink?.getAttribute("href");
+
+        if (href) {
+          event.preventDefault();
+          router.push(href as Route);
+        }
+      }
+    }
+
+    function onFocusIn(event: FocusEvent) {
+      const target = event.target as HTMLElement | null;
+      const taskLink = target?.closest<HTMLElement>("[data-task-link='true']") ?? null;
+
+      if (taskLink) {
+        setActiveTaskLink(taskLink);
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
+    };
+  }, [quickAddOpen, quickFindOpen, router, shortcutsOpen]);
+
+  useEffect(() => {
+    document
+      .querySelectorAll<HTMLElement>("[data-task-link='true'], [data-task-row='true']")
+      .forEach((node) => {
+        delete node.dataset.taskActive;
+      });
+    mainRef.current?.focus();
+  }, [pathname]);
 
   const quickFindItems = useMemo(
     () =>
@@ -101,19 +219,20 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
   );
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[300px_minmax(0,1fr)]">
+    <div className="min-h-screen md:grid md:grid-cols-[286px_minmax(0,1fr)]">
       <aside
+        aria-label="Sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 w-[300px] border-r border-[var(--color-border)] bg-[var(--color-sidebar)] px-5 py-5 transition md:static md:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 w-[286px] border-r border-[var(--color-border)] bg-[var(--color-sidebar)] px-4 py-4 transition md:static md:translate-x-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         )}
       >
-        <div className="flex items-center justify-between pb-5">
+        <div className="flex items-center justify-between pb-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-subtle)]">
               Workspace
             </p>
-            <h2 className="pt-1 text-[18px] font-semibold text-[var(--color-ink)]">
+            <h2 className="pt-1 text-[17px] font-semibold text-[var(--color-ink)]">
               {bootstrap.workspace.name}
             </h2>
           </div>
@@ -125,8 +244,11 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
         <button
           type="button"
           onClick={() => setQuickAddOpen(true)}
-          className="mb-5 inline-flex items-center justify-center rounded-2xl bg-[var(--color-accent)] px-4 py-3 text-[13px] font-semibold text-white"
+          className="mb-4 inline-flex items-center gap-2 px-2 py-2 text-[13px] font-semibold text-[var(--color-accent)]"
         >
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-accent)] text-white">
+            <X className="h-3 w-3 rotate-45" />
+          </span>
           Add task
         </button>
 
@@ -141,9 +263,9 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center justify-between rounded-xl px-3 py-2 text-[13px] transition",
+                  "flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] transition",
                   active
-                    ? "bg-[var(--color-accent-soft)] font-semibold text-[var(--color-accent)]"
+                    ? "bg-[rgba(211,51,34,0.08)] font-semibold text-[var(--color-accent)]"
                     : "text-[var(--color-ink)] hover:bg-white/70",
                 )}
               >
@@ -157,8 +279,8 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
           })}
         </nav>
 
-        <div className="pt-8">
-          <div className="flex items-center justify-between px-3 pb-2">
+        <div className="pt-6">
+          <div className="flex items-center justify-between px-2.5 pb-2">
             <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-subtle)]">
               Projects
             </h3>
@@ -170,7 +292,7 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
                 key={project.id}
                 href={`/app/project/${project.slug}`}
                 className={cn(
-                  "flex items-center justify-between rounded-xl px-3 py-2 transition hover:bg-white/70",
+                  "flex items-center justify-between rounded-lg px-2.5 py-1.5 transition hover:bg-white/70",
                   pathname === `/app/project/${project.slug}` && "bg-white font-semibold",
                 )}
               >
@@ -195,19 +317,19 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
       ) : null}
 
       <div className="min-h-screen">
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-[var(--color-border)] bg-[rgba(246,244,241,0.92)] px-4 py-3 backdrop-blur md:px-8">
+        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-[var(--color-border)] bg-[rgba(246,244,241,0.94)] px-4 py-2.5 backdrop-blur md:px-8">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setSidebarOpen((current) => !current)}
-              className="rounded-xl border border-[var(--color-border)] bg-white p-2 md:hidden"
+              className="rounded-lg p-2 md:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => setQuickFindOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-[12px] text-[var(--color-muted)]"
+              className="inline-flex items-center gap-2 px-2 py-2 text-[12px] text-[var(--color-muted)]"
             >
               <Search className="h-4 w-4" />
               Quick find
@@ -218,7 +340,7 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
             <button
               type="button"
               onClick={() => setShortcutsOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-[12px] text-[var(--color-muted)]"
+              className="inline-flex items-center gap-2 px-2 py-2 text-[12px] text-[var(--color-muted)]"
             >
               <Command className="h-4 w-4" />
               Shortcuts
@@ -226,12 +348,14 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
           </div>
         </div>
 
-        <main>{children}</main>
+        <main ref={mainRef} tabIndex={-1} className="outline-none">
+          {children}
+        </main>
       </div>
 
       {quickAddOpen ? (
         <OverlayDialog title="Quick Add" onClose={() => setQuickAddOpen(false)}>
-          <QuickAddForm onSubmitted={() => setQuickAddOpen(false)} />
+          <QuickAddForm variant="dialog" onSubmitted={() => setQuickAddOpen(false)} />
         </OverlayDialog>
       ) : null}
 
@@ -243,7 +367,9 @@ export function AppShellClient({ bootstrap, children }: AppShellClientProps) {
               ["Ctrl+K", "Quick find"],
               ["?", "Show shortcuts"],
               ["M", "Toggle sidebar"],
-              ["Enter", "Open a task from the list"],
+              ["J / K", "Move task focus"],
+              ["Arrow keys", "Move task focus"],
+              ["Enter", "Open the focused task"],
               ["Esc", "Dismiss modal or dialog"],
             ].map(([keys, label]) => (
               <div key={keys} className="flex items-center justify-between rounded-xl border border-[var(--color-border)] px-3 py-2">
@@ -306,7 +432,7 @@ function OverlayDialog({
       <div
         role="dialog"
         aria-modal="true"
-        className="relative z-10 w-full max-w-xl rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-panel)]"
+        className="relative z-10 w-full max-w-xl rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-panel)]"
       >
         <div className="flex items-center justify-between pb-4">
           <h3 className="text-[18px] font-semibold text-[var(--color-ink)]">{title}</h3>
